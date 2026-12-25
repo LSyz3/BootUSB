@@ -1,0 +1,6 @@
+{
+  "name": "BootUSB",
+  "description": "Telefondan OTG kablosuyla USB belleklere ISO ve IMG dosyaları yazdıran, otomatik USB algılayan Rufus benzeri araç.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">BootUSB</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_write">Yazdır</string>
+    <string name="nav_tools">Araçlar</string>
+    <string name="nav_guide">Rehber</string>
+
+    <!-- General -->
+    <string name="cd_refresh_devices">USB aygıtlarını yeniden tara</string>
+    <string name="cd_usb_illustration">USB OTG adaptörü ve bellek görseli</string>
+    <string name="cd_empty_illustration">Boş ISO ve USB durumu görseli</string>
+    <string name="cd_close">Kapat</string>
+    <string name="cd_back">Geri</string>
+    <string name="cd_theme_toggle">Tema değiştir</string>
+    <string name="cd_expand">Genişlet</string>
+    <string name="cd_collapse">Daralt</string>
+    <string name="action_close_panel">Paneli Kapat</string>
+    <string name="action_eject_disk">Diski Çıkart</string>
+</resources>
