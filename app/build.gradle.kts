@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.bootusb.krmvtz"
     minSdk = 24
     targetSdk = 37
-    versionCode = 18
-    versionName = "18.0"
+    versionCode = 19
+    versionName = "19.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
