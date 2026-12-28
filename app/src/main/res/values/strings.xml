@@ -17,4 +17,6 @@
     <string name="cd_collapse">Daralt</string>
     <string name="action_close_panel">Paneli Kapat</string>
     <string name="action_eject_disk">Diski Çıkart</string>
+    <string name="cd_copy_sha256">SHA-256 özetini kopyala</string>
+    <string name="cd_clear_expected_hash">Beklenen SHA-256 alanını temizle</string>
 </resources>

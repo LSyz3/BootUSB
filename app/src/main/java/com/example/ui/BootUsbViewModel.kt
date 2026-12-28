@@ -16,6 +16,7 @@ import com.example.data.model.HardwareEvent
 import com.example.data.model.OperationPhase
 import com.example.data.model.PartitionSchemeOption
 import com.example.data.model.SelectedIsoInfo
+import com.example.data.model.Sha256CheckState
 import com.example.data.model.TargetFolderInfo
 import com.example.data.model.UsbFormatType
 import com.example.data.model.VentoyState
@@ -61,7 +62,8 @@ data class MainUiState(
     val formatStatusMessage: String = "",
     val formatError: String? = null,
     val ventoyTargetDeviceId: Int? = null,
-    val ventoyState: VentoyState = VentoyState()
+    val ventoyState: VentoyState = VentoyState(),
+    val sha256State: Sha256CheckState = Sha256CheckState()
 )
 
 class BootUsbViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,6 +84,7 @@ class BootUsbViewModel(application: Application) : AndroidViewModel(application)
     private var activeWriteJob: Job? = null
     private var activeFormatJob: Job? = null
     private var activeVentoyJob: Job? = null
+    private var activeSha256Job: Job? = null
 
     init {
         monitor.start()
@@ -743,10 +746,165 @@ class BootUsbViewModel(application: Application) : AndroidViewModel(application)
         activeVentoyJob?.cancel()
     }
 
+    // --- Tools: SHA-256 Hash Check ---
+
+    fun onSha256FileSelected(uri: Uri) {
+        runCatching {
+            appContext.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        var displayName = "secili_dosya"
+        var sizeBytes = 0L
+        runCatching {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        displayName = cursor.getString(nameIdx)
+                    }
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        sizeBytes = cursor.getLong(sizeIdx)
+                    }
+                }
+            }
+        }
+        if (sizeBytes <= 0L) {
+            runCatching {
+                appContext.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    if (afd.length > 0L) sizeBytes = afd.length
+                }
+            }
+        }
+
+        _uiState.update { cur ->
+            cur.copy(
+                sha256State = cur.sha256State.copy(
+                    fileUri = uri.toString(),
+                    fileName = displayName,
+                    fileSizeBytes = sizeBytes,
+                    isComputing = true,
+                    progress = 0f,
+                    bytesProcessed = 0L,
+                    sha256Hex = null,
+                    errorMessage = null
+                )
+            )
+        }
+        startSha256Computation(uri, displayName, sizeBytes)
+    }
+
+    fun recomputeSha256() {
+        val st = _uiState.value.sha256State
+        val uriStr = st.fileUri ?: return
+        val uri = Uri.parse(uriStr)
+        val name = st.fileName ?: "secili_dosya"
+        _uiState.update { cur ->
+            cur.copy(
+                sha256State = cur.sha256State.copy(
+                    isComputing = true,
+                    progress = 0f,
+                    bytesProcessed = 0L,
+                    sha256Hex = null,
+                    errorMessage = null
+                )
+            )
+        }
+        startSha256Computation(uri, name, st.fileSizeBytes)
+    }
+
+    private fun startSha256Computation(uri: Uri, fileName: String, sizeBytes: Long) {
+        activeSha256Job?.cancel()
+        activeSha256Job = viewModelScope.launch {
+            val result = try {
+                val hex = IsoAnalyzer.computeSha256(
+                    context = appContext,
+                    uri = uri,
+                    knownSizeBytes = sizeBytes
+                ) { processed, frac ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            sha256State = cur.sha256State.copy(
+                                bytesProcessed = processed,
+                                progress = frac
+                            )
+                        )
+                    }
+                }
+                Result.success(hex)
+            } catch (ce: CancellationException) {
+                _uiState.update { cur ->
+                    cur.copy(
+                        sha256State = cur.sha256State.copy(
+                            isComputing = false,
+                            progress = 0f,
+                            bytesProcessed = 0L,
+                            errorMessage = "SHA-256 hesaplama iptal edildi."
+                        )
+                    )
+                }
+                throw ce
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+
+            result.onSuccess { hex ->
+                _uiState.update { cur ->
+                    cur.copy(
+                        sha256State = cur.sha256State.copy(
+                            isComputing = false,
+                            progress = 1f,
+                            sha256Hex = hex,
+                            errorMessage = null
+                        )
+                    )
+                }
+                _snackbarMessages.tryEmit("SHA-256 hesaplandı: $fileName")
+            }.onFailure { err ->
+                val msg = err.message ?: "SHA-256 hesaplanamadı."
+                _uiState.update { cur ->
+                    cur.copy(
+                        sha256State = cur.sha256State.copy(
+                            isComputing = false,
+                            progress = 0f,
+                            errorMessage = msg
+                        )
+                    )
+                }
+                _snackbarMessages.tryEmit(msg)
+            }
+        }
+    }
+
+    fun onExpectedSha256Changed(value: String) {
+        _uiState.update { cur ->
+            cur.copy(
+                sha256State = cur.sha256State.copy(expectedSha256 = value)
+            )
+        }
+    }
+
+    fun cancelSha256Check() {
+        activeSha256Job?.cancel()
+    }
+
+    fun notifyMessage(message: String) {
+        _snackbarMessages.tryEmit(message)
+    }
+
     override fun onCleared() {
         activeWriteJob?.cancel()
         activeFormatJob?.cancel()
         activeVentoyJob?.cancel()
+        activeSha256Job?.cancel()
         monitor.stop()
         super.onCleared()
     }

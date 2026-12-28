@@ -222,7 +222,12 @@ private fun BootUsbApp(viewModel: BootUsbViewModel) {
                             onRequestVentoyZip = { id -> viewModel.requestVentoyInstall(id, fromDownload = false) },
                             onConfirmVentoy = viewModel::confirmVentoyInstall,
                             onDismissVentoy = viewModel::dismissVentoyDialog,
-                            onCancelVentoy = viewModel::cancelVentoyInstall
+                            onCancelVentoy = viewModel::cancelVentoyInstall,
+                            onSha256FilePicked = viewModel::onSha256FileSelected,
+                            onRecomputeSha256 = viewModel::recomputeSha256,
+                            onCancelSha256 = viewModel::cancelSha256Check,
+                            onExpectedSha256Changed = viewModel::onExpectedSha256Changed,
+                            onCopiedSha256Message = viewModel::notifyMessage
                         )
 
                         AppDestination.GUIDE -> GuideScreen(

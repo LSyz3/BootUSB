@@ -206,6 +206,19 @@ data class VentoyState(
     val pendingDownload: Boolean = false
 )
 
+@Immutable
+data class Sha256CheckState(
+    val fileUri: String? = null,
+    val fileName: String? = null,
+    val fileSizeBytes: Long = 0L,
+    val isComputing: Boolean = false,
+    val progress: Float = 0f,
+    val bytesProcessed: Long = 0L,
+    val sha256Hex: String? = null,
+    val expectedSha256: String = "",
+    val errorMessage: String? = null
+)
+
 sealed interface HardwareEvent {
     data class UsbAttached(val deviceName: String) : HardwareEvent
     data class UsbDetached(val deviceName: String) : HardwareEvent

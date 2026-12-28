@@ -7,8 +7,12 @@ import com.example.data.model.Iso9660Info
 import com.example.data.model.SelectedIsoInfo
 import com.example.util.Formatters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 
 object IsoAnalyzer {
 
@@ -164,5 +168,51 @@ object IsoAnalyzer {
             detectedOsHint = osHint,
             isLikelyWindowsIso = isLikelyWindows
         )
+    }
+
+    suspend fun computeSha256(
+        context: Context,
+        uri: Uri,
+        knownSizeBytes: Long,
+        onProgress: (bytesProcessed: Long, progress: Float) -> Unit
+    ): String = withContext(Dispatchers.IO) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(1024 * 1024) // 1 MiB streaming buffer
+        var processed = 0L
+        var lastEmitMs = 0L
+
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+                processed += read.toLong()
+                val now = System.currentTimeMillis()
+                if (now - lastEmitMs >= 120L) {
+                    val frac = if (knownSizeBytes > 0L) {
+                        (processed.toFloat() / knownSizeBytes.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    onProgress(processed, frac)
+                    lastEmitMs = now
+                }
+            }
+        } ?: throw IOException("Seçilen dosya SHA-256 hesaplaması için açılamadı.")
+
+        onProgress(processed, 1f)
+        digest.digest().joinToString(separator = "") { b -> "%02x".format(b.toInt() and 0xFF) }
+    }
+
+    fun normalizeSha256(raw: String): String {
+        return raw.lowercase()
+            .filter { it in '0'..'9' || it in 'a'..'f' }
+    }
+
+    fun sha256Matches(computedHex: String, expectedInput: String): Boolean? {
+        val cleanExpected = normalizeSha256(expectedInput)
+        if (cleanExpected.length != 64) return null
+        return computedHex.equals(cleanExpected, ignoreCase = true)
     }
 }

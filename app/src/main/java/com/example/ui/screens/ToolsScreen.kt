@@ -45,6 +45,7 @@ import com.example.ui.MainUiState
 import com.example.ui.components.ConfirmFormatDialog
 import com.example.ui.components.ConfirmVentoyDialog
 import com.example.ui.components.KeyValueRow
+import com.example.ui.components.Sha256CheckCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StorageVolumeCard
 import com.example.ui.components.UsbFormatCard
@@ -74,6 +75,11 @@ fun ToolsScreen(
     onConfirmVentoy: () -> Unit,
     onDismissVentoy: () -> Unit,
     onCancelVentoy: () -> Unit,
+    onSha256FilePicked: (android.net.Uri) -> Unit,
+    onRecomputeSha256: () -> Unit,
+    onCancelSha256: () -> Unit,
+    onExpectedSha256Changed: (String) -> Unit,
+    onCopiedSha256Message: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -92,7 +98,7 @@ fun ToolsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Ventoy multiboot kurulumu, MBR USB biçimlendirme ve bölüm okuyucu",
+                        text = "Ventoy multiboot, MBR USB biçimlendirme, SHA-256 kontrol ve bölüm okuyucu",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -131,7 +137,19 @@ fun ToolsScreen(
                 )
             }
 
-            // Tool 3: Connected OTG USB Partition Table Inspector
+            // Tool 3: SHA-256 Hash Check
+            item {
+                Sha256CheckCard(
+                    state = uiState.sha256State,
+                    onFilePicked = onSha256FilePicked,
+                    onRecompute = onRecomputeSha256,
+                    onCancel = onCancelSha256,
+                    onExpectedHashChanged = onExpectedSha256Changed,
+                    onCopiedMessage = onCopiedSha256Message
+                )
+            }
+
+            // Tool 4: Connected OTG USB Partition Table Inspector
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),

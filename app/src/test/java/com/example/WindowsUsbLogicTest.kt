@@ -6,6 +6,7 @@ import com.example.hardware.UsbFormatter
 import com.example.iso.BootRecords
 import com.example.iso.Fat32UsbWriter
 import com.example.iso.ImageWriterEngine
+import com.example.iso.IsoAnalyzer
 import com.example.iso.UdfIsoReader
 import com.example.iso.VentoyInstaller
 import com.example.iso.WimSplitter
@@ -814,5 +815,18 @@ class WindowsUsbLogicTest {
                 assertArrayEquals(part1 + part2, merged)
             }
         }
+    }
+
+    @Test
+    fun sha256Matching_normalizesSpacesAndCase() {
+        val actual = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        val upperWithSpaces = "E3B0 C442 98FC 1C14 9AFB F4C8 996F B924 27AE 41E4 649B 934C A495 991B 7852 B855"
+        val wrong = "0000c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        val incomplete = "e3b0c442"
+
+        assertEquals(actual, IsoAnalyzer.normalizeSha256(upperWithSpaces))
+        assertEquals(true, IsoAnalyzer.sha256Matches(actual, upperWithSpaces))
+        assertEquals(false, IsoAnalyzer.sha256Matches(actual, wrong))
+        assertEquals(null, IsoAnalyzer.sha256Matches(actual, incomplete))
     }
 }
